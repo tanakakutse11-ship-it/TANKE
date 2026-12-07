@@ -3,987 +3,515 @@
 
 
 
-import { useEffect, useRef, useState } from 'react'
+
+
+
+
+
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import Tanke3D from './components/Tanke3D'
 import './App.css'
+
+type Page = 'Home' | 'My Projects' | 'Image Studio' | 'Video Studio' | 'Audio Studio' | 'Story Studio' | 'Templates' | 'Settings'
+type Mode = 'Image' | 'Video' | 'Audio' | 'Story'
+type Category = 'All' | Mode
 
 type Project = {
   id: number
   name: string
   category: string
   updated: string
+  prompt?: string
+  status?: string
 }
 
-type MediaClip = {
+type Studio = {
+  name: string
+  subtitle: string
+  description: string
+  icon: string
+  page: Page
+  className: string
+  status: string
+}
+
+type Template = {
   id: number
   name: string
-  type: 'video' | 'audio' | 'image'
-  url: string
-  file: File
-  duration: number
+  category: Mode
+  description: string
+  prompt: string
+  style: string
+  aspectRatio: string
+  className: string
+  icon: string
 }
 
-const navigation = [
-  { name: 'Home', icon: '⌂', group: 'WORKSPACE' },
-  { name: 'My Projects', icon: '▤', group: 'WORKSPACE' },
-  { name: 'Video Editor', icon: '▶', group: 'CREATE' },
-  { name: 'Photo Editor', icon: '▧', group: 'CREATE' },
-  { name: 'Templates', icon: '▦', group: 'CREATE' },
-  { name: 'Settings', icon: '⚙', group: 'OTHER' },
+const navigation: { label: Page; icon: string }[] = [
+  { label: 'Home', icon: '⌂' },
+  { label: 'My Projects', icon: '▤' },
+  { label: 'Image Studio', icon: '▧' },
+  { label: 'Video Studio', icon: '▶' },
+  { label: 'Audio Studio', icon: '♫' },
+  { label: 'Story Studio', icon: '✎' },
+  { label: 'Templates', icon: '▦' },
+  { label: 'Settings', icon: '⚙' },
 ]
 
-const templates = [
-  { name: 'Cinematic Intro', category: 'VIDEO', icon: '▶', style: 'cinema' },
-  { name: 'Social Media Reel', category: 'VIDEO', icon: '▣', style: 'reel' },
-  { name: 'Music Video', category: 'VIDEO', icon: '♫', style: 'music' },
-  { name: 'YouTube Thumbnail', category: 'PHOTO', icon: '▧', style: 'thumbnail' },
+const studios: Studio[] = [
+  { name: 'Image Studio', subtitle: 'Create visuals', description: 'Create artwork, thumbnails, posters and visual concepts.', icon: '▧', page: 'Image Studio', className: 'image', status: 'Coming soon' },
+  { name: 'Video Studio', subtitle: 'Make videos', description: 'Plan video projects and prepare content for editing.', icon: '▶', page: 'Video Studio', className: 'video', status: 'Coming soon' },
+  { name: 'Audio Studio', subtitle: 'Work with sound', description: 'Organise music, voice recordings and audio projects.', icon: '♫', page: 'Audio Studio', className: 'audio', status: 'Coming soon' },
+  { name: 'Story Studio', subtitle: 'Build stories', description: 'Develop ideas, characters and story concepts.', icon: '✎', page: 'Story Studio', className: 'story', status: 'Coming soon' },
 ]
+
+const templates: Template[] = [
+  {
+    id: 1, name: 'Cinematic Portrait', category: 'Image',
+    description: 'A dramatic, professional portrait with cinematic lighting.',
+    prompt: 'Create a cinematic portrait of [subject]. Use dramatic studio lighting, detailed facial features, a rich atmospheric background and professional photography composition.',
+    style: 'Cinematic', aspectRatio: '4:5', className: 'template-cinematic', icon: '◉',
+  },
+  {
+    id: 2, name: 'Product Advertisement', category: 'Image',
+    description: 'A premium product advertising concept.',
+    prompt: 'Create a premium commercial product advertisement for [product]. Use elegant lighting, a clean composition, realistic materials and a sophisticated background.',
+    style: 'Realistic', aspectRatio: '1:1', className: 'template-cover', icon: '◇',
+  },
+  {
+    id: 3, name: 'Music Cover Artwork', category: 'Image',
+    description: 'Artwork for a music release or single.',
+    prompt: 'Design professional music cover artwork for a song called [song title]. Communicate the emotion and meaning of the song through colour, typography and visual atmosphere.',
+    style: 'Artistic', aspectRatio: '1:1', className: 'template-cover', icon: '♫',
+  },
+  {
+    id: 4, name: 'Movie Poster', category: 'Image',
+    description: 'A dramatic poster concept for a film.',
+    prompt: 'Design a cinematic movie poster for [movie title]. Include a strong central visual, dramatic lighting, atmospheric depth and space for a title and credits.',
+    style: 'Cinematic', aspectRatio: '2:3', className: 'template-cinematic', icon: '▣',
+  },
+  {
+    id: 5, name: 'Social Media Graphic', category: 'Image',
+    description: 'A polished graphic for social media.',
+    prompt: 'Create an engaging social media graphic about [topic]. Use clear visual hierarchy, bold readable typography, balanced composition and an attractive colour palette.',
+    style: 'Minimal', aspectRatio: '4:5', className: 'template-social', icon: '▧',
+  },
+
+  {
+    id: 6, name: 'YouTube Channel Intro', category: 'Video',
+    description: 'A professional introduction for a YouTube channel.',
+    prompt: 'Plan a short YouTube channel introduction for [channel name]. Include an opening visual, brand reveal, energetic transitions and a memorable closing.',
+    style: 'Cinematic', aspectRatio: '16:9', className: 'template-youtube', icon: '▶',
+  },
+  {
+    id: 7, name: 'Music Video Concept', category: 'Video',
+    description: 'Build a visual direction for a music video.',
+    prompt: 'Develop a music video concept for [song]. Describe the locations, scenes, camera movements, lighting, performers and visual mood.',
+    style: 'Artistic', aspectRatio: '16:9', className: 'template-cinematic', icon: '♫',
+  },
+  {
+    id: 8, name: 'Social Media Promo', category: 'Video',
+    description: 'A short promotional video for social platforms.',
+    prompt: 'Plan a short promotional video for [product or service]. Start with an attention-grabbing opening, show the main benefits and finish with a clear call to action.',
+    style: 'Realistic', aspectRatio: '9:16', className: 'template-social', icon: '▣',
+  },
+  {
+    id: 9, name: 'Cinematic Short Film', category: 'Video',
+    description: 'A visual plan for a short cinematic film.',
+    prompt: 'Develop a cinematic short film about [idea]. Break it into scenes with visual descriptions, character actions, camera direction and atmosphere.',
+    style: 'Cinematic', aspectRatio: '16:9', className: 'template-cinematic', icon: '▰',
+  },
+  {
+    id: 10, name: 'YouTube Documentary', category: 'Video',
+    description: 'A structured documentary video concept.',
+    prompt: 'Plan a documentary about [subject]. Include an opening hook, key sections, interview ideas, supporting visuals and a meaningful conclusion.',
+    style: 'Documentary', aspectRatio: '16:9', className: 'template-youtube', icon: '▤',
+  },
+
+  {
+    id: 11, name: 'Gospel Music Concept', category: 'Audio',
+    description: 'Develop an uplifting gospel music idea.',
+    prompt: 'Develop a gospel music concept about [theme]. Suggest the mood, instrumentation, vocal arrangement, song structure and emotional direction.',
+    style: 'Artistic', aspectRatio: '1:1', className: 'template-cinematic', icon: '♫',
+  },
+  {
+    id: 12, name: 'Amapiano Music Concept', category: 'Audio',
+    description: 'A modern Amapiano music production brief.',
+    prompt: 'Develop an Amapiano music concept with warm keys, rhythmic percussion, log drum ideas, bass, vocal direction and a memorable arrangement.',
+    style: 'Artistic', aspectRatio: '1:1', className: 'template-cover', icon: '♪',
+  },
+  {
+    id: 13, name: 'Podcast Intro', category: 'Audio',
+    description: 'A recognisable opening for a podcast.',
+    prompt: 'Create a podcast audio concept for [podcast name]. Describe the intro music, voice tone, sound effects, pacing and transition into the main episode.',
+    style: 'Minimal', aspectRatio: '1:1', className: 'template-social', icon: '◖',
+  },
+  {
+    id: 14, name: 'Background Soundtrack', category: 'Audio',
+    description: 'Plan background music for a creative project.',
+    prompt: 'Develop an instrumental soundtrack for [scene or project]. Describe the emotion, tempo, instruments, progression and how the music should build.',
+    style: 'Cinematic', aspectRatio: '1:1', className: 'template-youtube', icon: '♫',
+  },
+  {
+    id: 15, name: 'Inspirational Voiceover', category: 'Audio',
+    description: 'A voiceover concept for an inspirational message.',
+    prompt: 'Develop an inspirational voiceover about [topic]. Include a compelling opening, natural spoken delivery, emotional progression and a memorable closing.',
+    style: 'Realistic', aspectRatio: '1:1', className: 'template-cinematic', icon: '◉',
+  },
+
+  {
+    id: 16, name: 'Romance Story', category: 'Story',
+    description: 'A story about love, relationships and emotion.',
+    prompt: 'Write a romance story about [characters]. Establish their personalities, setting, emotional conflict, important moments and a satisfying conclusion.',
+    style: 'Cinematic', aspectRatio: '16:9', className: 'template-cinematic', icon: '♡',
+  },
+  {
+    id: 17, name: 'Action Adventure', category: 'Story',
+    description: 'An adventurous story with suspense and discovery.',
+    prompt: 'Develop an action-adventure story about [main character]. Include a compelling mission, challenges, unexpected discoveries and character development.',
+    style: 'Cinematic', aspectRatio: '16:9', className: 'template-youtube', icon: '⚡',
+  },
+  {
+    id: 18, name: 'Comedy Story', category: 'Story',
+    description: 'A light-hearted story with memorable characters.',
+    prompt: 'Create a comedy story about [idea]. Introduce entertaining characters, funny situations, unexpected twists and a satisfying ending.',
+    style: 'Animated', aspectRatio: '16:9', className: 'template-social', icon: '☻',
+  },
+  {
+    id: 19, name: 'Fantasy World', category: 'Story',
+    description: 'Build an imaginative world with its own rules.',
+    prompt: 'Create a fantasy story set in [world]. Describe its environment, history, characters, special elements, central conflict and major adventure.',
+    style: 'Artistic', aspectRatio: '16:9', className: 'template-cover', icon: '✧',
+  },
+  {
+    id: 20, name: 'Inspirational Story', category: 'Story',
+    description: 'A meaningful story about hope and perseverance.',
+    prompt: 'Write an inspirational story about [person or idea]. Show the challenges, important decisions, personal growth and message the audience should take away.',
+    style: 'Realistic', aspectRatio: '16:9', className: 'template-cinematic', icon: '✦',
+  },
+]
+
+const modeDetails: Record<Mode, { icon: string; description: string; placeholder: string }> = {
+  Image: { icon: '▧', description: 'Describe the image you want to create.', placeholder: 'Describe your image idea. Include the subject, setting, lighting and mood...' },
+  Video: { icon: '▶', description: 'Describe the video you want to plan.', placeholder: 'Describe your video idea, scenes, movement and visual direction...' },
+  Audio: { icon: '♫', description: 'Describe the audio or music project.', placeholder: 'Describe the sound, music style, mood, instruments or voice...' },
+  Story: { icon: '✎', description: 'Describe the story you want to develop.', placeholder: 'Describe your story idea, characters, setting and what happens...' },
+}
 
 function App() {
-  const [activePage, setActivePage] = useState('Home')
+  const [activePage, setActivePage] = useState<Page>('Home')
   const [search, setSearch] = useState('')
-
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [projects, setProjects] = useState<Project[]>([
-    { id: 1, name: 'My First Video', category: 'Video Project', updated: 'Recently edited' },
-    { id: 2, name: 'Music Visualizer', category: 'Video Project', updated: 'Yesterday' },
-    { id: 3, name: 'Social Media Artwork', category: 'Photo Project', updated: '2 days ago' },
+    { id: 1, name: 'The Beginning', category: 'Story', updated: 'Recently' },
+    { id: 2, name: 'Music Cover Concept', category: 'Image', updated: 'Recently' },
+    { id: 3, name: 'My First Video', category: 'Video', updated: 'Recently' },
   ])
 
+  const [selectedMode, setSelectedMode] = useState<Mode>('Image')
+  const [prompt, setPrompt] = useState('')
+  const [style, setStyle] = useState('Cinematic')
+  const [aspectRatio, setAspectRatio] = useState('16:9')
+  const [referenceFile, setReferenceFile] = useState<File | null>(null)
+  const [workspaceMessage, setWorkspaceMessage] = useState('')
+  const [templateCategory, setTemplateCategory] = useState<Category>('All')
+  const [templateSearch, setTemplateSearch] = useState('')
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
   const createProject = () => {
-    const name = window.prompt('Enter your project name:')
+    const name = window.prompt('Enter a name for your new project:')
     if (!name?.trim()) return
-
-    setProjects(previous => [
-      {
-        id: Date.now(),
-        name: name.trim(),
-        category: 'New Project',
-        updated: 'Just created',
-      },
-      ...previous,
-    ])
-
+    setProjects(current => [{ id: Date.now(), name: name.trim(), category: 'Untitled', updated: 'Just now' }, ...current])
     setActivePage('My Projects')
+    setMobileMenuOpen(false)
   }
 
-  const openTemplate = (name: string) => {
-    setProjects(previous => [
-      {
-        id: Date.now(),
-        name,
-        category: 'Template Project',
-        updated: 'Just created',
-      },
-      ...previous,
-    ])
+  const openTemplate = (template: Template) => {
+    setSelectedMode(template.category)
+    setPrompt(template.prompt)
+    setStyle(template.style)
+    setAspectRatio(template.aspectRatio)
+    setWorkspaceMessage(`"${template.name}" loaded into your creative workspace. Personalise the prompt before using it.`)
+    setActivePage('Home')
+    setMobileMenuOpen(false)
+    window.setTimeout(() => {
+      document.getElementById('creative-workspace')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }, 100)
+  }
 
-    setActivePage('My Projects')
+  const changeReferenceFile = (event: ChangeEvent<HTMLInputElement>) => {
+    setReferenceFile(event.target.files?.[0] ?? null)
+  }
+
+  const generateProject = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!prompt.trim()) {
+      setWorkspaceMessage('Please describe your idea before continuing.')
+      return
+    }
+
+    const projectName = prompt.trim().split('\n')[0].slice(0, 42)
+    setProjects(current => [{
+      id: Date.now(),
+      name: projectName || `${selectedMode} project`,
+      category: selectedMode,
+      updated: 'Just now',
+      prompt: prompt.trim(),
+      status: 'Creative brief saved',
+    }, ...current])
+
+    setWorkspaceMessage(`${selectedMode} brief saved to My Projects. AI generation will be connected in a later stage.`)
+  }
+
+  const navigate = (page: Page) => {
+    setActivePage(page)
+    setMobileMenuOpen(false)
+    setWorkspaceMessage('')
   }
 
   const filteredProjects = projects.filter(project =>
-    project.name.toLowerCase().includes(search.toLowerCase()),
+    `${project.name} ${project.category}`.toLowerCase().includes(search.toLowerCase()),
   )
 
-  const goTo = (page: string) => setActivePage(page)
+  const filteredTemplates = templates.filter(template => {
+    const matchesCategory = templateCategory === 'All' || template.category === templateCategory
+    const matchesSearch = `${template.name} ${template.description} ${template.category}`.toLowerCase().includes(templateSearch.toLowerCase())
+    return matchesCategory && matchesSearch
+  })
 
   return (
-    <div className="tanke-app">
-      <aside className="sidebar">
-        <div className="brand">
+    <div className="app-shell">
+      {mobileMenuOpen && <button className="mobile-overlay" aria-label="Close navigation" onClick={() => setMobileMenuOpen(false)} />}
+
+      <aside className={`sidebar ${mobileMenuOpen ? 'sidebar-open' : ''}`}>
+        <div className="brand-area">
           <div className="brand-symbol">T</div>
           <div className="brand-copy">
-            <strong>TANKE</strong>
-            <span>CREATIVE OS</span>
+            <span className="brand-name">TANKE</span>
+            <span className="brand-caption">Creative workspace</span>
           </div>
+          <button className="mobile-menu-close" aria-label="Close menu" onClick={() => setMobileMenuOpen(false)}>×</button>
         </div>
 
-        <div className="sidebar-scroll">
-          <div className="nav-group">
-            <span className="nav-heading">WORKSPACE</span>
-
-            {navigation.filter(item => item.group === 'WORKSPACE').map(item => (
-              <button
-                key={item.name}
-                className={`nav-item ${activePage === item.name ? 'active' : ''}`}
-                onClick={() => goTo(item.name)}
-              >
-                <span className="nav-icon">{item.icon}</span>
-                <span>{item.name}</span>
-
-                {item.name === 'My Projects' && (
-                  <small className="nav-count">{projects.length}</small>
-                )}
-              </button>
-            ))}
-          </div>
-
-          <div className="nav-group">
-            <span className="nav-heading">CREATE SOMETHING</span>
-
-            {navigation.filter(item => item.group === 'CREATE').map(item => (
-              <button
-                key={item.name}
-                className={`nav-item ${activePage === item.name ? 'active' : ''}`}
-                onClick={() => goTo(item.name)}
-              >
-                <span className="nav-icon">{item.icon}</span>
-                <span>{item.name}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="nav-group">
-            <span className="nav-heading">PREFERENCES</span>
-
-            <button
-              className={`nav-item ${activePage === 'Settings' ? 'active' : ''}`}
-              onClick={() => goTo('Settings')}
-            >
-              <span className="nav-icon">⚙</span>
-              <span>Settings</span>
+        <div className="sidebar-label">WORKSPACE</div>
+        <nav className="side-navigation">
+          {navigation.map(item => (
+            <button key={item.label} className={`nav-item ${activePage === item.label ? 'active' : ''}`} onClick={() => navigate(item.label)}>
+              <span className="nav-icon">{item.icon}</span>
+              <span>{item.label}</span>
+              {item.label === 'My Projects' && <span className="nav-count">{projects.length}</span>}
             </button>
-          </div>
-        </div>
+          ))}
+        </nav>
 
         <div className="sidebar-bottom">
           <div className="sidebar-promo">
-            <div className="promo-star">✦</div>
-            <span>YOUR CREATIVE JOURNEY</span>
-            <p>Ideas deserve to become something extraordinary.</p>
+            <div className="promo-orb">✦</div>
+            <h3>Your ideas matter.</h3>
+            <p>Bring your imagination into one creative space.</p>
+            <button onClick={() => navigate('Templates')}>Explore templates</button>
           </div>
-
-          <div className="profile">
-            <div className="profile-avatar">T</div>
-
-            <div className="profile-info">
-              <strong>TANKE Creator</strong>
-              <span>Personal workspace</span>
-            </div>
-
-            <span className="profile-menu">···</span>
+          <div className="sidebar-user">
+            <div className="user-avatar">T</div>
+            <div><strong>TANKE Creator</strong><span>Personal workspace</span></div>
+            <span className="user-menu">•••</span>
           </div>
         </div>
       </aside>
 
       <main className="main-content">
         <header className="topbar">
-          <div className="breadcrumb">
-            <span>YOUR STUDIO</span>
-            <span className="breadcrumb-divider">/</span>
-            <strong>{activePage}</strong>
+          <div className="topbar-left">
+            <button className="mobile-menu-button" aria-label="Open navigation" onClick={() => setMobileMenuOpen(true)}>☰</button>
+            <div className="breadcrumb"><span>Workspace</span><span className="breadcrumb-divider">/</span><strong>{activePage}</strong></div>
           </div>
-
           <div className="topbar-actions">
-            <div className="online-status">
-              <span className="online-dot" />
-              Studio ready
-            </div>
-
-            <button className="top-create" onClick={createProject}>
-              <span>＋</span> New project
-            </button>
+            <label className="search-box">
+              <span>⌕</span>
+              <input type="search" placeholder="Search projects..." value={search} onChange={event => setSearch(event.target.value)} />
+              <kbd>⌘ K</kbd>
+            </label>
+            <button className="icon-button notification-button" aria-label="Notifications">♧<span /></button>
+            <button className="topbar-create" onClick={createProject}><span>＋</span> New project</button>
           </div>
         </header>
 
-        <div className="dashboard-content">
+        <div className="page-content">
           {activePage === 'Home' && (
             <>
-              <section className="hero">
-                <div className="hero-background-word">TANKE</div>
-
-                <div className="hero-content">
-                  <div className="hero-label">
-                    <span className="hero-label-line" />
-                    THE CREATOR'S SPACE
-                  </div>
-
-                  <h1>
-                    Your ideas.
-                    <br />
-                    <span>Your universe.</span>
-                  </h1>
-
-                  <p>
-                    A place where imagination takes shape.
-                    Create videos, transform images and build
-                    stories that deserve to be seen.
-                  </p>
-
-                  <div className="hero-actions">
-                    <button className="hero-primary" onClick={createProject}>
-                      Start creating <span>↗</span>
-                    </button>
-
-                    <button
-                      className="hero-secondary"
-                      onClick={() => goTo('Templates')}
-                    >
-                      Explore templates
-                    </button>
-                  </div>
-
-                  <div className="hero-footnote">
-                    <span>IMAGINE IT.</span>
-                    <span>TANKE IT.</span>
-                  </div>
+              <section className="welcome-row">
+                <div>
+                  <div className="eyebrow"><span /> YOUR CREATIVE SPACE</div>
+                  <h1>Welcome to <span>TANKE.</span></h1>
+                  <p>Turning Your Imagination Into a Story.</p>
                 </div>
+                <div className="welcome-date">IMAGINE IT. TANKE IT.</div>
+              </section>
 
+              <section className="hero-section">
+                <div className="hero-copy">
+                  <div className="hero-tag"><span>✦</span> YOUR IDEAS. YOUR WORLD.</div>
+                  <h2>Everything starts<br />with an <span>idea.</span></h2>
+                  <p>Create, organise and shape your next big idea. Your creative journey starts here.</p>
+                  <div className="hero-buttons">
+                    <button className="primary-button" onClick={() => document.getElementById('creative-workspace')?.scrollIntoView({ behavior: 'smooth' })}>Start creating <span>↗</span></button>
+                    <button className="secondary-button" onClick={() => navigate('Templates')}>Explore templates</button>
+                  </div>
+                  <div className="hero-footnote"><span className="online-dot" /> ONE SPACE. MANY POSSIBILITIES.</div>
+                </div>
                 <div className="hero-art">
-                  <div className="hero-orbit orbit-one" />
-                  <div className="hero-orbit orbit-two" />
-                  <div className="hero-light" />
+                  <div className="hero-art-glow" />
                   <Tanke3D />
-
-                  <div className="hero-art-caption">
-                    <span>01 / YOUR CREATIVE UNIVERSE</span>
-                    <span>EST. TANKE</span>
-                  </div>
+                  <div className="hero-art-caption">IMAGINE IT. TANKE IT.</div>
                 </div>
               </section>
 
-              <section className="create-section">
-                <div className="section-title">
+              <section className="workspace-section" id="creative-workspace">
+                <div className="section-heading workspace-heading">
                   <div>
-                    <span className="section-kicker">MAKE SOMETHING</span>
-                    <h2>Where do we begin?</h2>
+                    <div className="eyebrow"><span /> CREATIVE GENERATION</div>
+                    <h2>Your creative workspace</h2>
+                    <p>Choose a format, describe your idea and prepare your next project.</p>
                   </div>
-
-                  <span className="section-index">01 — CREATE</span>
+                  <div className="workspace-beta">WORKSPACE PREVIEW</div>
                 </div>
 
-                <div className="create-grid">
-                  <button
-                    className="create-tile video-tile"
-                    onClick={() => goTo('Video Editor')}
-                  >
-                    <div className="tile-top">
-                      <span className="tile-icon">▶</span>
-                      <span className="tile-arrow">↗</span>
+                <div className="creative-workspace">
+                  <div className="workspace-main">
+                    <div className="workspace-step"><span className="step-number">01</span><div><h3>Choose your creative format</h3><p>What would you like to create today?</p></div></div>
+                    <div className="mode-selector">
+                      {(Object.keys(modeDetails) as Mode[]).map(mode => (
+                        <button key={mode} className={`mode-option ${selectedMode === mode ? 'selected' : ''}`} onClick={() => { setSelectedMode(mode); setWorkspaceMessage('') }}>
+                          <span className="mode-icon">{modeDetails[mode].icon}</span>
+                          <span className="mode-name">{mode}</span>
+                          <span className="mode-check">{selectedMode === mode ? '✓' : '+'}</span>
+                        </button>
+                      ))}
                     </div>
 
-                    <div>
-                      <span className="tile-kicker">MOVING STORIES</span>
-                      <h3>Video studio</h3>
-                      <p>Bring your footage to life.</p>
-                    </div>
-                  </button>
+                    <form className="creation-form" onSubmit={generateProject}>
+                      <div className="workspace-step"><span className="step-number">02</span><div><h3>Describe your idea</h3><p>{modeDetails[selectedMode].description}</p></div></div>
+                      <label className="prompt-label" htmlFor="creative-prompt">YOUR CREATIVE PROMPT</label>
+                      <textarea id="creative-prompt" className="prompt-input" placeholder={modeDetails[selectedMode].placeholder} value={prompt} onChange={event => setPrompt(event.target.value)} rows={5} />
+                      <div className="prompt-footer"><span>Be as descriptive as you like.</span><span>{prompt.length} characters</span></div>
 
-                  <button
-                    className="create-tile photo-tile"
-                    onClick={() => goTo('Photo Editor')}
-                  >
-                    <div className="tile-top">
-                      <span className="tile-icon">▧</span>
-                      <span className="tile-arrow">↗</span>
-                    </div>
+                      <div className="workspace-step settings-step"><span className="step-number">03</span><div><h3>Customise your project</h3><p>Set the creative direction for your brief.</p></div></div>
+                      <div className="creation-settings">
+                        <label className="setting-field"><span>STYLE</span><select value={style} onChange={event => setStyle(event.target.value)}><option>Cinematic</option><option>Realistic</option><option>Minimal</option><option>Artistic</option><option>Animated</option><option>Documentary</option></select></label>
+                        <label className="setting-field"><span>FORMAT</span><select value={aspectRatio} onChange={event => setAspectRatio(event.target.value)}><option>16:9</option><option>9:16</option><option>1:1</option><option>4:5</option><option>2:3</option></select></label>
+                      </div>
 
-                    <div>
-                      <span className="tile-kicker">VISUAL EXPRESSION</span>
-                      <h3>Photo studio</h3>
-                      <p>Make every image count.</p>
-                    </div>
-                  </button>
+                      <div className="reference-upload">
+                        <input ref={fileInputRef} type="file" accept="image/*,audio/*,video/*,.pdf,.txt" onChange={changeReferenceFile} hidden />
+                        <div className="upload-copy"><span className="upload-icon">＋</span><div><strong>{referenceFile ? referenceFile.name : 'Add a reference file'}</strong><span>{referenceFile ? 'Reference selected for this project' : 'Optional image, audio, video or document'}</span></div></div>
+                        <button type="button" className="upload-button" onClick={() => fileInputRef.current?.click()}>{referenceFile ? 'Change file' : 'Browse files'}</button>
+                      </div>
 
-                  <button
-                    className="create-tile template-tile"
-                    onClick={() => goTo('Templates')}
-                  >
-                    <div className="tile-top">
-                      <span className="tile-icon">▦</span>
-                      <span className="tile-arrow">↗</span>
-                    </div>
+                      <div className="workspace-submit-row">
+                        <p>Generation is not connected yet. Your brief will be saved as a project.</p>
+                        <button className="generate-button" type="submit">Save creative brief <span>↗</span></button>
+                      </div>
+                      {workspaceMessage && <div className="workspace-message" role="status"><span>✓</span> {workspaceMessage}</div>}
+                    </form>
+                  </div>
 
-                    <div>
-                      <span className="tile-kicker">START WITH INSPIRATION</span>
-                      <h3>Template library</h3>
-                      <p>Discover your next starting point.</p>
+                  <aside className="workspace-side">
+                    <div className="workspace-side-top"><span className="side-sparkle">✦</span><span>YOUR CREATIVE FLOW</span></div>
+                    <h3>From imagination<br />to creation.</h3>
+                    <p>Bring your ideas together and keep every project organised in one place.</p>
+                    <div className="flow-list">
+                      <div className="flow-item"><span>01</span><div><strong>Imagine</strong><small>Start with an idea</small></div></div>
+                      <div className="flow-line" />
+                      <div className="flow-item"><span>02</span><div><strong>Shape</strong><small>Build your creative brief</small></div></div>
+                      <div className="flow-line" />
+                      <div className="flow-item"><span>03</span><div><strong>Create</strong><small>Generation coming later</small></div></div>
                     </div>
-                  </button>
+                    <div className="workspace-side-note"><span>✧</span><p>Imagine it.<br /><strong>TANKE It.</strong></p></div>
+                  </aside>
                 </div>
               </section>
 
-              <section className="projects-section">
-                <div className="section-title">
-                  <div>
-                    <span className="section-kicker">YOUR WORK</span>
-                    <h2>Recent creations</h2>
-                  </div>
-
-                  <button
-                    className="text-link"
-                    onClick={() => goTo('My Projects')}
-                  >
-                    All projects <span>↗</span>
-                  </button>
+              <section className="studios-section">
+                <div className="section-heading"><div><div className="eyebrow"><span /> EXPLORE TANKE</div><h2>Your creative studios</h2><p>Different tools for different kinds of imagination.</p></div><span className="section-count">04 STUDIOS</span></div>
+                <div className="studio-grid">
+                  {studios.map(studio => <button className={`studio-card ${studio.className}`} key={studio.name} onClick={() => navigate(studio.page)}><div className="studio-card-top"><span className="studio-icon">{studio.icon}</span><span className="studio-status">{studio.status}</span></div><div><span className="studio-subtitle">{studio.subtitle}</span><h3>{studio.name}</h3><p>{studio.description}</p></div><span className="studio-arrow">↗</span></button>)}
                 </div>
-
-                <ProjectsList
-                  projects={filteredProjects}
-                  search={search}
-                  setSearch={setSearch}
-                />
               </section>
 
-              <section className="templates-section">
-                <div className="section-title">
-                  <div>
-                    <span className="section-kicker">FIND YOUR STARTING POINT</span>
-                    <h2>Curated for creators</h2>
-                  </div>
-
-                  <button
-                    className="text-link"
-                    onClick={() => goTo('Templates')}
-                  >
-                    Browse library <span>↗</span>
-                  </button>
+              <section className="bottom-dashboard-grid">
+                <div className="dashboard-panel projects-panel">
+                  <div className="panel-heading"><div><div className="eyebrow"><span /> YOUR WORK</div><h2>Recent projects</h2></div><button className="text-link" onClick={() => navigate('My Projects')}>View all ↗</button></div>
+                  <ProjectsList projects={projects.slice(0, 3)} />
                 </div>
-
-                <TemplateGallery
-                  templates={templates}
-                  openTemplate={openTemplate}
-                />
+                <div className="dashboard-panel templates-panel">
+                  <div className="panel-heading"><div><div className="eyebrow"><span /> GET STARTED</div><h2>Explore templates</h2></div><button className="text-link" onClick={() => navigate('Templates')}>View all ↗</button></div>
+                  <div className="mini-template-list">
+                    {templates.slice(0, 3).map(template => <button className="mini-template" key={template.id} onClick={() => openTemplate(template)}><span className={`mini-template-art ${template.className}`}>{template.icon}</span><span><strong>{template.name}</strong><small>{template.category} template</small></span><span className="mini-template-arrow">↗</span></button>)}
+                  </div>
+                </div>
               </section>
             </>
           )}
 
-          {activePage === 'My Projects' && (
-            <section className="page-section">
-              <div className="page-intro">
-                <span className="section-kicker">YOUR CREATIVE ARCHIVE</span>
-                <h1>
-                  All your work.
-                  <br />
-                  <span>One workspace.</span>
-                </h1>
-                <p>Every idea, draft and creation in one place.</p>
-              </div>
-
-              <ProjectsList
-                projects={filteredProjects}
-                search={search}
-                setSearch={setSearch}
-              />
-            </section>
-          )}
-
-          {activePage === 'Templates' && (
-            <section className="page-section">
-              <div className="page-intro">
-                <span className="section-kicker">THE TEMPLATE COLLECTION</span>
-                <h1>
-                  Start with an idea.
-                  <br />
-                  <span>Make it yours.</span>
-                </h1>
-                <p>Choose a starting point for your next creation.</p>
-              </div>
-
-              <TemplateGallery
-                templates={templates}
-                openTemplate={openTemplate}
-              />
-            </section>
-          )}
-
-          {activePage === 'Video Editor' && <VideoEditor />}
-
-          {activePage === 'Photo Editor' && (
-            <ComingSoon
-              title="Photo studio"
-              description="A creative workspace for transforming images and building visual designs."
-              icon="▧"
-            />
-          )}
-
-          {activePage === 'Settings' && (
-            <ComingSoon
-              title="Your preferences"
-              description="Your workspace settings and personal preferences will live here."
-              icon="⚙"
-            />
-          )}
+          {activePage === 'My Projects' && <ProjectsPage projects={filteredProjects} onCreate={createProject} search={search} />}
+          {activePage === 'Templates' && <TemplatesPage templates={filteredTemplates} category={templateCategory} setCategory={setTemplateCategory} search={templateSearch} setSearch={setTemplateSearch} onSelect={openTemplate} />}
+          {studios.some(studio => studio.page === activePage) && <StudioPage page={activePage} onStart={() => navigate('Home')} onCreate={createProject} />}
+          {activePage === 'Settings' && <SettingsPage />}
         </div>
 
-        <footer className="studio-footer">
-          <span>TANKE © 2026</span>
-          <span>TURNING YOUR IMAGINATION INTO A STORY.</span>
-          <span>CREATED FOR CREATORS.</span>
-        </footer>
+        <footer className="app-footer"><span>© 2026 TANKE. Imagine it. TANKE It.</span><span>Turning Your Imagination Into a Story.</span></footer>
       </main>
     </div>
   )
 }
 
-/* =========================================
-   VIDEO EDITOR
-========================================= */
+function ProjectsList({ projects }: { projects: Project[] }) {
+  if (!projects.length) return <div className="empty-state">No projects yet. Start with an idea.</div>
+  return <div className="project-list">{projects.map(project => <div className="project-row" key={project.id}><div className={`project-file-icon ${project.category.toLowerCase()}`}>{project.category === 'Video' ? '▶' : project.category === 'Audio' ? '♫' : project.category === 'Story' ? '✎' : '▧'}</div><div className="project-info"><strong>{project.name}</strong><span>{project.category} · {project.updated}</span></div><span className="project-row-arrow">↗</span></div>)}</div>
+}
 
-function VideoEditor() {
-  const [clips, setClips] = useState<MediaClip[]>([])
-  const [selectedClip, setSelectedClip] = useState<number | null>(null)
-  const [activeTool, setActiveTool] = useState('Media')
-  const [projectName, setProjectName] = useState('Untitled video')
-  const [message, setMessage] = useState('Import media to begin editing.')
-
-  const fileInput = useRef<HTMLInputElement>(null)
-  const objectUrls = useRef<string[]>([])
-
-  const selected = clips.find(clip => clip.id === selectedClip)
-
-  // Keep imported media URLs valid while the editor is open.
-  // Revoke them only when the editor is unmounted.
-  useEffect(() => {
-    return () => {
-      objectUrls.current.forEach(url => URL.revokeObjectURL(url))
-      objectUrls.current = []
-    }
-  }, [])
-
-  const importFiles = (files: FileList | null) => {
-    if (!files?.length) return
-
-    const imported: MediaClip[] = Array.from(files)
-      .filter(file =>
-        file.type.startsWith('video/') ||
-        file.type.startsWith('audio/') ||
-        file.type.startsWith('image/'),
-      )
-      .map(file => {
-        const type: MediaClip['type'] = file.type.startsWith('video/')
-          ? 'video'
-          : file.type.startsWith('audio/')
-            ? 'audio'
-            : 'image'
-
-        const url = URL.createObjectURL(file)
-        objectUrls.current.push(url)
-
-        return {
-          id: Date.now() + Math.random(),
-          name: file.name,
-          type,
-          url,
-          file,
-          duration: 0,
-        }
-      })
-
-    if (imported.length === 0) {
-      setMessage('Please choose a video, audio or image file.')
-      return
-    }
-
-    setClips(previous => [...previous, ...imported])
-    setSelectedClip(imported[0].id)
-    setMessage(`${imported.length} file(s) added to your media library.`)
-  }
-
-  const removeClip = (id: number) => {
-    const clip = clips.find(item => item.id === id)
-    if (!clip) return
-
-    URL.revokeObjectURL(clip.url)
-    objectUrls.current = objectUrls.current.filter(url => url !== clip.url)
-
-    setClips(previous => previous.filter(item => item.id !== id))
-
-    if (selectedClip === id) {
-      setSelectedClip(null)
-    }
-
-    setMessage('Media removed from your project.')
-  }
-
-  const moveClip = (id: number, direction: -1 | 1) => {
-    setClips(previous => {
-      const index = previous.findIndex(clip => clip.id === id)
-      const nextIndex = index + direction
-
-      if (index < 0 || nextIndex < 0 || nextIndex >= previous.length) {
-        return previous
-      }
-
-      const updated = [...previous]
-      ;[updated[index], updated[nextIndex]] = [updated[nextIndex], updated[index]]
-
-      return updated
-    })
-  }
-
-  const formatDuration = (seconds: number) => {
-    if (!seconds || !Number.isFinite(seconds)) return '00:00'
-
-    const minutes = Math.floor(seconds / 60)
-    const remaining = Math.floor(seconds % 60)
-
-    return `${String(minutes).padStart(2, '0')}:${String(remaining).padStart(2, '0')}`
-  }
-
-  const updateDuration = (id: number, duration: number) => {
-    setClips(previous =>
-      previous.map(clip =>
-        clip.id === id ? { ...clip, duration } : clip,
-      ),
-    )
-  }
-
+function ProjectsPage({ projects, onCreate, search }: { projects: Project[]; onCreate: () => void; search: string }) {
   return (
-    <section className="video-editor">
-      <header className="editor-header">
-        <div>
-          <span className="section-kicker">TANKE CREATIVE STUDIO</span>
-
-          <input
-            className="editor-project-name"
-            value={projectName}
-            onChange={event => setProjectName(event.target.value)}
-            aria-label="Project name"
-          />
-        </div>
-
-        <div className="editor-header-actions">
-          <span className="editor-save-status">● Local editing session</span>
-
-          <button
-            className="editor-export-button"
-            onClick={() =>
-              setMessage('Video export is not available yet. It will be added in a later stage.')
-            }
-          >
-            Export video
-          </button>
-        </div>
-      </header>
-
-      <div className="editor-workspace">
-        {/* LEFT: MEDIA LIBRARY */}
-
-        <aside className="editor-media-panel">
-          <div className="editor-panel-heading">
-            <div>
-              <span className="editor-eyebrow">YOUR CONTENT</span>
-              <h3>Media library</h3>
-            </div>
-
-            <span className="editor-count">{clips.length}</span>
-          </div>
-
-          <button
-            className="editor-import-button"
-            onClick={() => fileInput.current?.click()}
-          >
-            ＋ Import media
-          </button>
-
-          <input
-            ref={fileInput}
-            type="file"
-            accept="video/*,audio/*,image/*"
-            multiple
-            hidden
-            onChange={event => {
-              importFiles(event.target.files)
-              event.target.value = ''
-            }}
-          />
-
-          <div className="editor-media-list">
-            {clips.length === 0 ? (
-              <div className="editor-empty-media">
-                <span>＋</span>
-                <strong>Your media appears here</strong>
-                <p>Add videos, images or audio files to start creating.</p>
-              </div>
-            ) : (
-              clips.map(clip => (
-                <button
-                  key={clip.id}
-                  className={`editor-media-item ${selectedClip === clip.id ? 'selected' : ''}`}
-                  onClick={() => setSelectedClip(clip.id)}
-                >
-                  <span className="editor-media-icon">
-                    {clip.type === 'video'
-                      ? '▶'
-                      : clip.type === 'audio'
-                        ? '♫'
-                        : '▧'}
-                  </span>
-
-                  <span className="editor-media-name">{clip.name}</span>
-                </button>
-              ))
-            )}
-          </div>
-        </aside>
-
-        {/* CENTRE: PREVIEW AND TIMELINE */}
-
-        <div className="editor-main-column">
-          <div className="editor-preview-panel">
-            <div className="editor-preview-top">
-              <span>PREVIEW WINDOW</span>
-              <span>ORIGINAL MEDIA</span>
-            </div>
-
-            <div className="editor-preview-stage">
-              {!selected ? (
-                <div className="editor-preview-placeholder">
-                  <div className="editor-preview-mark">T</div>
-                  <strong>Your story starts here.</strong>
-                  <p>Import media and select a clip to preview it.</p>
-
-                  <button onClick={() => fileInput.current?.click()}>
-                    Import your first file
-                  </button>
-                </div>
-              ) : selected.type === 'video' ? (
-                <video
-                  key={selected.id}
-                  src={selected.url}
-                  controls
-                  playsInline
-                  onLoadedMetadata={event =>
-                    updateDuration(
-                      selected.id,
-                      event.currentTarget.duration,
-                    )
-                  }
-                />
-              ) : selected.type === 'image' ? (
-                <img src={selected.url} alt={selected.name} />
-              ) : (
-                <div className="editor-audio-preview">
-                  <span>♫</span>
-                  <strong>{selected.name}</strong>
-                  <audio
-                    src={selected.url}
-                    controls
-                    onLoadedMetadata={event =>
-                      updateDuration(
-                        selected.id,
-                        event.currentTarget.duration,
-                      )
-                    }
-                  />
-                </div>
-              )}
-            </div>
-
-            <div className="editor-preview-footer">
-              <span>{selected ? selected.name : 'No clip selected'}</span>
-              <span>PREVIEW</span>
-            </div>
-          </div>
-
-          <div className="editor-timeline-panel">
-            <div className="editor-timeline-heading">
-              <div>
-                <span className="editor-eyebrow">ARRANGE YOUR STORY</span>
-                <h3>Timeline</h3>
-              </div>
-
-              <span className="editor-count">{clips.length} clips</span>
-            </div>
-
-            <div className="editor-ruler">
-              <span>00:00</span>
-              <span>00:10</span>
-              <span>00:20</span>
-              <span>00:30</span>
-              <span>00:40</span>
-            </div>
-
-            <div className="editor-track">
-              <div className="editor-track-label">MEDIA</div>
-
-              <div className="editor-track-clips">
-                {clips.length === 0 ? (
-                  <span className="editor-track-empty">
-                    Import media to populate your timeline
-                  </span>
-                ) : (
-                  clips.map((clip, index) => (
-                    <button
-                      key={clip.id}
-                      className={`editor-timeline-clip ${selectedClip === clip.id ? 'selected' : ''} ${clip.type}`}
-                      onClick={() => setSelectedClip(clip.id)}
-                    >
-                      <span>{index + 1}. {clip.name}</span>
-                      <small>{clip.type.toUpperCase()}</small>
-                    </button>
-                  ))
-                )}
-              </div>
-            </div>
-
-            <div className="editor-timeline-note">
-              Select a clip to preview it. Use the arrows in clip properties to rearrange your timeline.
-            </div>
-          </div>
-        </div>
-
-        {/* RIGHT: PROPERTIES */}
-
-        <aside className="editor-properties-panel">
-          <span className="editor-eyebrow">EDITING TOOLS</span>
-          <h3>Properties</h3>
-
-          <div className="editor-tool-tabs">
-            {['Media', 'Audio', 'Text'].map(tool => (
-              <button
-                key={tool}
-                className={activeTool === tool ? 'active' : ''}
-                onClick={() => setActiveTool(tool)}
-              >
-                {tool}
-              </button>
-            ))}
-          </div>
-
-          {activeTool === 'Media' && (
-            <div className="editor-properties-content">
-              <span className="editor-property-label">SELECTED CLIP</span>
-
-              {selected ? (
-                <>
-                  <strong className="editor-selected-name">
-                    {selected.name}
-                  </strong>
-
-                  <span className="editor-property-type">
-                    {selected.type.toUpperCase()} FILE
-                  </span>
-
-                  {selected.duration > 0 && (
-                    <div className="editor-property-row">
-                      <span>Duration</span>
-                      <strong>{formatDuration(selected.duration)}</strong>
-                    </div>
-                  )}
-
-                  <div className="editor-property-row">
-                    <span>File size</span>
-                    <strong>
-                      {(selected.file.size / (1024 * 1024)).toFixed(1)} MB
-                    </strong>
-                  </div>
-
-                  <div className="editor-reorder">
-                    <button onClick={() => moveClip(selected.id, -1)}>
-                      ↑ Move left
-                    </button>
-
-                    <button onClick={() => moveClip(selected.id, 1)}>
-                      ↓ Move right
-                    </button>
-                  </div>
-
-                  <button
-                    className="editor-remove-button"
-                    onClick={() => removeClip(selected.id)}
-                  >
-                    Remove from project
-                  </button>
-                </>
-              ) : (
-                <p className="editor-property-hint">
-                  Select a clip in your media library or timeline to see its details.
-                </p>
-              )}
-            </div>
-          )}
-
-          {activeTool === 'Audio' && (
-            <div className="editor-properties-content">
-              <strong>Audio workspace</strong>
-
-              <p className="editor-property-hint">
-                Import an audio file using Media. Audio placement and volume controls will be added in a later editing stage.
-              </p>
-
-              <button
-                className="editor-small-button"
-                onClick={() => fileInput.current?.click()}
-              >
-                ＋ Import audio or media
-              </button>
-            </div>
-          )}
-
-          {activeTool === 'Text' && (
-            <div className="editor-properties-content">
-              <strong>Text workspace</strong>
-
-              <p className="editor-property-hint">
-                Text overlays, titles and captions will be added in a later editing stage.
-              </p>
-            </div>
-          )}
-        </aside>
-      </div>
-
-      {/* PHONE-FOCUSED TOOLBAR */}
-
-      <div className="editor-mobile-tools">
-        {['Media', 'Audio', 'Text'].map(tool => (
-          <button
-            key={tool}
-            className={activeTool === tool ? 'active' : ''}
-            onClick={() => setActiveTool(tool)}
-          >
-            {tool === 'Media' ? '▣' : tool === 'Audio' ? '♫' : 'T'}
-            <span>{tool}</span>
-          </button>
-        ))}
-
-        <button onClick={() => fileInput.current?.click()}>
-          ＋
-          <span>Import</span>
-        </button>
-      </div>
-
-      <div className="editor-message" role="status">
-        {message}
-      </div>
+    <section className="secondary-page">
+      <div className="page-intro"><div className="eyebrow"><span /> YOUR CREATIVE LIBRARY</div><h1>My Projects</h1><p>All your creative ideas and project briefs, together in one place.</p></div>
+      <div className="secondary-toolbar"><span>{projects.length} projects {search ? `matching “${search}”` : 'in your workspace'}</span><button className="primary-button" onClick={onCreate}>＋ New project</button></div>
+      {projects.length ? <div className="project-page-grid">{projects.map(project => <article className="project-card" key={project.id}><div className={`project-card-art ${project.category.toLowerCase()}`}><span>{project.category === 'Video' ? '▶' : project.category === 'Audio' ? '♫' : project.category === 'Story' ? '✎' : '✦'}</span></div><div className="project-card-info"><span className="project-category">{project.category}</span><h3>{project.name}</h3><p>{project.status || 'Project workspace'} · {project.updated}</p></div></article>)}</div> : <div className="large-empty-state"><span>✧</span><h2>{search ? 'No matching projects' : 'Your workspace is waiting'}</h2><p>{search ? 'Try another search term.' : 'Start with an idea and your projects will appear here.'}</p><button className="primary-button" onClick={onCreate}>Create your first project</button></div>}
     </section>
   )
 }
 
-/* =========================================
-   PROJECT LIST
-========================================= */
-
-function ProjectsList({
-  projects,
-  search,
-  setSearch,
-}: {
-  projects: Project[]
+function TemplatesPage({ templates, category, setCategory, search, setSearch, onSelect }: {
+  templates: Template[]
+  category: Category
+  setCategory: (category: Category) => void
   search: string
-  setSearch: (value: string) => void
+  setSearch: (search: string) => void
+  onSelect: (template: Template) => void
 }) {
+  const categories: Category[] = ['All', 'Image', 'Video', 'Audio', 'Story']
   return (
-    <div className="projects-panel">
-      <div className="projects-toolbar">
-        <span>{projects.length} PROJECTS</span>
-
-        <input
-          className="project-search"
-          placeholder="Find a project..."
-          value={search}
-          onChange={event => setSearch(event.target.value)}
-        />
+    <section className="secondary-page">
+      <div className="page-intro"><div className="eyebrow"><span /> CREATIVE STARTING POINTS</div><h1>Template Library</h1><p>Choose a starting point, customise it and make the idea your own.</p></div>
+      <div className="template-toolbar">
+        <div className="template-filters">{categories.map(item => <button key={item} className={`template-filter ${category === item ? 'active' : ''}`} onClick={() => setCategory(item)}>{item}</button>)}</div>
+        <input className="template-search" type="search" placeholder="Search templates..." value={search} onChange={event => setSearch(event.target.value)} />
       </div>
-
-      {projects.length === 0 ? (
-        <div className="empty-projects">
-          <span>✦</span>
-          <strong>No creations found</strong>
-          <p>Try another search or start a new project.</p>
-        </div>
-      ) : (
-        <div className="project-list">
-          {projects.map((project, index) => (
-            <div className="project-row" key={project.id}>
-              <div className={`project-art project-art-${index % 3}`}>
-                <span>{index % 2 === 0 ? '✦' : '◈'}</span>
-              </div>
-
-              <div className="project-details">
-                <strong>{project.name}</strong>
-                <span>{project.category}</span>
-              </div>
-
-              <span className="project-updated">{project.updated}</span>
-
-              <button
-                className="open-project"
-                onClick={() =>
-                  window.alert(
-                    `${project.name} will open in the editor in a future stage.`,
-                  )
-                }
-              >
-                Open ↗
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
-
-/* =========================================
-   TEMPLATE GALLERY
-========================================= */
-
-function TemplateGallery({
-  templates,
-  openTemplate,
-}: {
-  templates: {
-    name: string
-    category: string
-    icon: string
-    style: string
-  }[]
-  openTemplate: (name: string) => void
-}) {
-  return (
-    <div className="template-grid">
-      {templates.map((template, index) => (
-        <button
-          className="template-card"
-          key={template.name}
-          onClick={() => openTemplate(template.name)}
-        >
-          <div className={`template-preview preview-${template.style}`}>
-            <span className="preview-number">T / 0{index + 1}</span>
-            <span className="preview-symbol">{template.icon}</span>
-            <span className="preview-bottom">
-              {template.category} COLLECTION
-            </span>
-          </div>
-
-          <div className="template-info">
-            <div>
-              <strong>{template.name}</strong>
-              <span>{template.category} TEMPLATE</span>
-            </div>
-
-            <span className="template-arrow">↗</span>
-          </div>
-        </button>
-      ))}
-    </div>
-  )
-}
-
-/* =========================================
-   COMING SOON PAGES
-========================================= */
-
-function ComingSoon({
-  title,
-  description,
-  icon,
-}: {
-  title: string
-  description: string
-  icon: string
-}) {
-  return (
-    <section className="coming-soon">
-      <div className="coming-icon">{icon}</div>
-      <span className="section-kicker">THE NEXT CHAPTER</span>
-      <h1>{title}</h1>
-      <p>{description}</p>
-      <div className="coming-line">IMAGINE IT. TANKE IT.</div>
-      <span className="coming-status">WORKSPACE IN DEVELOPMENT</span>
+      <div className="template-results-count">Showing {templates.length} creative templates</div>
+      {templates.length ? <div className="template-gallery">{templates.map(template => <article className="template-card" key={template.id}>
+        <div className={`template-art ${template.className}`}><span>{template.icon}</span><small>TANKE · {template.category.toUpperCase()}</small></div>
+        <div className="template-card-info"><span className="project-category">{template.category} TEMPLATE</span><h3>{template.name}</h3><p>{template.description}</p><div className="template-meta"><span>{template.style}</span><span>{template.aspectRatio}</span></div><button className="template-use-button" onClick={() => onSelect(template)}>Use template <span>↗</span></button></div>
+      </article>)}</div> : <div className="large-empty-state"><span>⌕</span><h2>No templates found</h2><p>Try another search or category.</p><button className="secondary-button" onClick={() => { setSearch(''); setCategory('All') }}>Clear filters</button></div>}
     </section>
   )
+}
+
+function StudioPage({ page, onStart, onCreate }: { page: Page; onStart: () => void; onCreate: () => void }) {
+  const studio = studios.find(item => item.page === page)
+  return <section className="secondary-page"><div className="studio-coming-card"><div className="coming-icon">{studio?.icon || '✦'}</div><div className="eyebrow"><span /> TANKE CREATIVE STUDIO</div><h1>{page}</h1><p>{studio?.description}</p><span className="coming-soon-label">COMING IN A FUTURE UPDATE</span><div className="coming-actions"><button className="primary-button" onClick={onStart}>Open creative workspace</button><button className="secondary-button" onClick={onCreate}>Create a project</button></div></div></section>
+}
+
+function SettingsPage() {
+  return <section className="secondary-page"><div className="page-intro"><div className="eyebrow"><span /> PERSONALISE YOUR SPACE</div><h1>Settings</h1><p>More workspace preferences will be available in a future update.</p></div><div className="settings-card"><div className="settings-row"><div><strong>Appearance</strong><span>Dark creative workspace</span></div><span className="settings-value">Dark</span></div><div className="settings-row"><div><strong>Workspace</strong><span>Your personal TANKE workspace</span></div><span className="settings-value">Personal</span></div><div className="settings-row"><div><strong>AI generation</strong><span>Connection will be added in a later stage</span></div><span className="settings-value pending">Not connected</span></div></div></section>
 }
 
 export default App
